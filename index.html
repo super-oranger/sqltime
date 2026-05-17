@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MD5 Tool</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #14151b;
+      --panel: #1d2029;
+      --panel-2: #242837;
+      --text: #eef1f7;
+      --muted: #9aa3b7;
+      --line: #34394a;
+      --accent: #7dd3fc;
+      --accent-2: #a7f3d0;
+      --danger: #fca5a5;
+      font-family: Inter, "Segoe UI", system-ui, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      padding: 28px;
+    }
+
+    main {
+      width: min(920px, 100%);
+    }
+
+    header {
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      font-weight: 750;
+      letter-spacing: 0;
+    }
+
+    p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .tool {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .section {
+      padding: 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .section:last-child {
+      border-bottom: 0;
+    }
+
+    label {
+      display: block;
+      font-size: 14px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    textarea,
+    input {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: #11131a;
+      color: var(--text);
+      border-radius: 6px;
+      padding: 12px;
+      font: 15px/1.5 Consolas, "JetBrains Mono", monospace;
+      outline: none;
+    }
+
+    textarea {
+      min-height: 180px;
+      resize: vertical;
+    }
+
+    textarea:focus,
+    input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(125, 211, 252, 0.15);
+    }
+
+    .row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    button {
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 9px 12px;
+      cursor: pointer;
+      font-weight: 650;
+    }
+
+    button.primary {
+      border-color: transparent;
+      background: var(--accent);
+      color: #08111a;
+    }
+
+    button:hover {
+      filter: brightness(1.08);
+    }
+
+    .result {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .meta {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .ok {
+      color: var(--accent-2);
+    }
+
+    .warn {
+      color: var(--danger);
+    }
+
+    @media (max-width: 640px) {
+      body {
+        padding: 16px;
+      }
+
+      .result {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>MD5 工具</h1>
+      <p>输入原文，实时生成 32 位小写 MD5。适合 CTF 里把解出的原文转成提交结果。</p>
+    </header>
+
+    <section class="tool">
+      <div class="section">
+        <label for="plain">原文</label>
+        <textarea id="plain" spellcheck="false" placeholder="例如：hello"></textarea>
+        <div class="row">
+          <button id="sample">填入 hello</button>
+          <button id="clear">清空</button>
+          <span class="meta" id="meta">0 字符，UTF-8 编码</span>
+        </div>
+      </div>
+
+      <div class="section">
+        <label for="hash">MD5 结果</label>
+        <div class="result">
+          <input id="hash" readonly value="">
+          <button class="primary" id="copy">复制</button>
+        </div>
+        <div class="row">
+          <span class="meta" id="status">等待输入</span>
+          <span class="meta">提示：换行、空格、大小写都会改变结果。</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function leftRotate(value, amount) {
+      return (value << amount) | (value >>> (32 - amount));
+    }
+
+    function toHex(value) {
+      let out = "";
+      for (let i = 0; i < 4; i += 1) {
+        out += ((value >>> (i * 8)) & 0xff).toString(16).padStart(2, "0");
+      }
+      return out;
+    }
+
+    function md5(input) {
+      const bytes = Array.from(new TextEncoder().encode(input));
+      const bitLength = bytes.length * 8;
+      bytes.push(0x80);
+      while (bytes.length % 64 !== 56) bytes.push(0);
+      for (let i = 0; i < 8; i += 1) {
+        bytes.push((bitLength / Math.pow(2, i * 8)) & 0xff);
+      }
+
+      let a0 = 0x67452301;
+      let b0 = 0xefcdab89;
+      let c0 = 0x98badcfe;
+      let d0 = 0x10325476;
+
+      const s = [
+        7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
+        5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
+        4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
+        6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21
+      ];
+      const k = Array.from({ length: 64 }, (_, i) =>
+        Math.floor(Math.abs(Math.sin(i + 1)) * 2 ** 32)
+      );
+
+      for (let offset = 0; offset < bytes.length; offset += 64) {
+        const m = [];
+        for (let i = 0; i < 16; i += 1) {
+          const j = offset + i * 4;
+          m[i] = bytes[j] | (bytes[j + 1] << 8) | (bytes[j + 2] << 16) | (bytes[j + 3] << 24);
+        }
+
+        let a = a0;
+        let b = b0;
+        let c = c0;
+        let d = d0;
+
+        for (let i = 0; i < 64; i += 1) {
+          let f;
+          let g;
+          if (i < 16) {
+            f = (b & c) | (~b & d);
+            g = i;
+          } else if (i < 32) {
+            f = (d & b) | (~d & c);
+            g = (5 * i + 1) % 16;
+          } else if (i < 48) {
+            f = b ^ c ^ d;
+            g = (3 * i + 5) % 16;
+          } else {
+            f = c ^ (b | ~d);
+            g = (7 * i) % 16;
+          }
+
+          const temp = d;
+          d = c;
+          c = b;
+          b = (b + leftRotate((a + f + k[i] + m[g]) >>> 0, s[i])) >>> 0;
+          a = temp;
+        }
+
+        a0 = (a0 + a) >>> 0;
+        b0 = (b0 + b) >>> 0;
+        c0 = (c0 + c) >>> 0;
+        d0 = (d0 + d) >>> 0;
+      }
+
+      return toHex(a0) + toHex(b0) + toHex(c0) + toHex(d0);
+    }
+
+    const plain = document.querySelector("#plain");
+    const hash = document.querySelector("#hash");
+    const meta = document.querySelector("#meta");
+    const status = document.querySelector("#status");
+
+    function update() {
+      const value = plain.value;
+      hash.value = value ? md5(value) : "";
+      meta.textContent = `${value.length} 字符，${new TextEncoder().encode(value).length} 字节，UTF-8 编码`;
+      status.textContent = value ? "已生成 32 位小写 MD5" : "等待输入";
+      status.className = value ? "meta ok" : "meta";
+    }
+
+    plain.addEventListener("input", update);
+    document.querySelector("#sample").addEventListener("click", () => {
+      plain.value = "hello";
+      update();
+      plain.focus();
+    });
+    document.querySelector("#clear").addEventListener("click", () => {
+      plain.value = "";
+      update();
+      plain.focus();
+    });
+    document.querySelector("#copy").addEventListener("click", async () => {
+      if (!hash.value) return;
+      await navigator.clipboard.writeText(hash.value);
+      status.textContent = "已复制";
+      status.className = "meta ok";
+    });
+
+    update();
+  </script>
+</body>
+</html>
