@@ -1,4 +1,4 @@
-# MD5 Tool
+# MD5
 
 A small offline web tool for converting plain text to a 32-character lowercase MD5 hash.
 
